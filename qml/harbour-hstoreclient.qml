@@ -31,6 +31,7 @@ Rectangle {
     ListModel { id: masterModel }   // all apps
     ListModel { id: newModel }      // newest apps (by id desc)
     ListModel { id: bestModel }     // best rated apps
+    ListModel { id: discoverModel } // random apps for discovery
     ListModel { id: catModel }      // categories
     ListModel { id: viewModel }     // filtered/search results
     ListModel { id: catAppsModel }  // apps in selected category
@@ -53,6 +54,7 @@ Rectangle {
             "Best apps": "Best apps",
             "Categories": "Categories",
             "All apps": "All apps",
+            "Discover": "Discover",
             "Search": "Search",
             "Search apps, developers…": "Search apps, developers…",
             "No apps match your search.": "No apps match your search.",
@@ -87,6 +89,7 @@ Rectangle {
             "Best apps": "Beste Apps",
             "Categories": "Kategorien",
             "All apps": "Alle Apps",
+            "Discover": "Entdecken",
             "Search": "Suche",
             "Search apps, developers…": "Apps, Entwickler suchen…",
             "No apps match your search.": "Keine Apps gefunden.",
@@ -121,6 +124,7 @@ Rectangle {
             "Best apps": "Meilleures apps",
             "Categories": "Catégories",
             "All apps": "Toutes les apps",
+            "Discover": "Découvrir",
             "Search": "Recherche",
             "Search apps, developers…": "Rechercher des apps, développeurs…",
             "No apps match your search.": "Aucune application ne correspond.",
@@ -155,6 +159,7 @@ Rectangle {
             "Best apps": "Mejores apps",
             "Categories": "Categorías",
             "All apps": "Todas las apps",
+            "Discover": "Descubrir",
             "Search": "Buscar",
             "Search apps, developers…": "Buscar apps, desarrolladores…",
             "No apps match your search.": "Ninguna app coincide con tu búsqueda.",
@@ -273,6 +278,16 @@ Rectangle {
                 }
                 // keep only top 6
                 while (bestModel.count > 6) bestModel.remove(bestModel.count - 1);
+                // discovery: 6 random apps
+                discoverModel.clear();
+                var indices = [];
+                for (var m = 0; m < masterModel.count; ++m) indices.push(m);
+                for (var n = indices.length - 1; n > 0; --n) {
+                    var r = Math.floor(Math.random() * (n + 1));
+                    var t = indices[n]; indices[n] = indices[r]; indices[r] = t;
+                }
+                for (var d = 0; d < Math.min(6, indices.length); ++d)
+                    discoverModel.append(masterModel.get(indices[d]));
                 refreshView();
             } catch (e) { statusMsg = "Parse error: " + e; }
         };
@@ -457,7 +472,65 @@ Rectangle {
                                 }
                             }
 
-                            // ---- section: New apps ----
+                            // ---- section: Discover (random apps) ----
+                            BackgroundItem {
+                                width: parent.width
+                                height: Theme.itemSizeSmall
+                                onClicked: { /* discovery page could be added later */ }
+                                Label {
+                                    anchors { left: parent.left; leftMargin: Theme.horizontalPageMargin
+                                              verticalCenter: parent.verticalCenter }
+                                    text: tr("Discover")
+                                    color: Theme.highlightColor
+                                    font.pixelSize: Theme.fontSizeLarge
+                                    font.family: Theme.fontFamilyHeading
+                                }
+                                Label {
+                                    anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin
+                                              verticalCenter: parent.verticalCenter }
+                                    text: "›"
+                                    color: Theme.highlightColor
+                                    font.pixelSize: Theme.fontSizeLarge
+                                }
+                            }
+                            Repeater {
+                                model: discoverModel
+                                delegate: BackgroundItem {
+                                    width: homeCol.width
+                                    height: Theme.itemSizeSmall + Theme.paddingSmall
+                                    onClicked: loadDetail(model.appId)
+                                    Row {
+                                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                                                  leftMargin: Theme.horizontalPageMargin; rightMargin: Theme.horizontalPageMargin }
+                                        spacing: Theme.paddingMedium
+                                        Item {
+                                            width: Theme.itemSizeSmall; height: Theme.itemSizeSmall
+                                            Rectangle { anchors.fill: parent; radius: Theme.paddingSmall; color: Theme.rgba(Theme.highlightColor, 0.10) }
+                                            Image {
+                                                anchors { fill: parent; margins: 2 }
+                                                width: parent.width - 4; height: parent.height - 4
+                                                fillMode: Image.PreserveAspectFit; asynchronous: false; cache: false; smooth: true
+                                                sourceSize.width: Theme.itemSizeSmall; sourceSize.height: Theme.itemSizeSmall
+                                                source: model.fullIconUrl
+                                            }
+                                            Label {
+                                                anchors.centerIn: parent; text: model.name.charAt(0).toUpperCase()
+                                                color: Theme.highlightColor; font.pixelSize: Theme.fontSizeSmall
+                                                visible: parent.children[1].status !== Image.Ready
+                                            }
+                                        }
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - Theme.itemSizeSmall - Theme.paddingMedium
+                                            spacing: 2
+                                            Label { width: parent.width; text: model.name; color: Theme.primaryColor; font.pixelSize: Theme.fontSizeSmall; truncationMode: TruncationMode.Fade }
+                                            Label { text: "@" + model.owner; color: Theme.secondaryColor; font.pixelSize: Theme.fontSizeTiny }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ---- section: New apps (compact list) ----
                             BackgroundItem {
                                 width: parent.width
                                 height: Theme.itemSizeSmall
@@ -478,63 +551,38 @@ Rectangle {
                                     font.pixelSize: Theme.fontSizeLarge
                                 }
                             }
-                            GridView {
-                                width: parent.width
-                                height: Math.ceil(newModel.count / 2) * (Theme.itemSizeHuge + Theme.paddingLarge)
-                                cellWidth: width / 2
-                                cellHeight: Theme.itemSizeHuge + Theme.paddingLarge
+                            Repeater {
                                 model: newModel
-                                interactive: false
-                                clip: true
                                 delegate: BackgroundItem {
-                                    width: GridView.view.cellWidth
-                                    height: GridView.view.cellHeight
+                                    width: homeCol.width
+                                    height: Theme.itemSizeSmall + Theme.paddingSmall
                                     onClicked: loadDetail(model.appId)
-                                    Column {
-                                        anchors { fill: parent; margins: Theme.paddingSmall }
-                                        spacing: Theme.paddingSmall
+                                    Row {
+                                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                                                  leftMargin: Theme.horizontalPageMargin; rightMargin: Theme.horizontalPageMargin }
+                                        spacing: Theme.paddingMedium
                                         Item {
-                                            width: Theme.itemSizeMedium; height: Theme.itemSizeMedium
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: Theme.paddingSmall
-                                                color: Theme.rgba(Theme.highlightColor, 0.10)
-                                            }
+                                            width: Theme.itemSizeSmall; height: Theme.itemSizeSmall
+                                            Rectangle { anchors.fill: parent; radius: Theme.paddingSmall; color: Theme.rgba(Theme.highlightColor, 0.10) }
                                             Image {
-                                                anchors { fill: parent; margins: 4 }
-                                                width: parent.width - 8; height: parent.height - 8
-                                                fillMode: Image.PreserveAspectFit
-                                                asynchronous: false; cache: false; smooth: true
-                                                sourceSize.width: Theme.itemSizeMedium
-                                                sourceSize.height: Theme.itemSizeMedium
+                                                anchors { fill: parent; margins: 2 }
+                                                width: parent.width - 4; height: parent.height - 4
+                                                fillMode: Image.PreserveAspectFit; asynchronous: false; cache: false; smooth: true
+                                                sourceSize.width: Theme.itemSizeSmall; sourceSize.height: Theme.itemSizeSmall
                                                 source: model.fullIconUrl
                                             }
                                             Label {
-                                                anchors.centerIn: parent
-                                                text: model.name.charAt(0).toUpperCase()
-                                                color: Theme.highlightColor
-                                                font.pixelSize: Theme.fontSizeLarge
+                                                anchors.centerIn: parent; text: model.name.charAt(0).toUpperCase()
+                                                color: Theme.highlightColor; font.pixelSize: Theme.fontSizeSmall
                                                 visible: parent.children[1].status !== Image.Ready
                                             }
                                         }
-                                        Label {
-                                            width: parent.width
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: model.name
-                                            color: Theme.primaryColor
-                                            font.pixelSize: Theme.fontSizeExtraSmall
-                                            maximumLineCount: 2
-                                            wrapMode: Text.Wrap
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            width: parent.width
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: "@" + model.owner
-                                            color: Theme.secondaryColor
-                                            font.pixelSize: Theme.fontSizeTiny
-                                            truncationMode: TruncationMode.Fade
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - Theme.itemSizeSmall - Theme.paddingMedium
+                                            spacing: 2
+                                            Label { width: parent.width; text: model.name; color: Theme.primaryColor; font.pixelSize: Theme.fontSizeSmall; truncationMode: TruncationMode.Fade }
+                                            Label { text: "@" + model.owner; color: Theme.secondaryColor; font.pixelSize: Theme.fontSizeTiny }
                                         }
                                     }
                                 }
@@ -1485,6 +1533,53 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // ============================================================
+    //  GLOBAL BACK GESTURE — swipe from left edge to go back
+    //  Narrow edge zone (20px) that accepts touches immediately.
+    //  Vertical scrolling still works everywhere else.
+    // ============================================================
+    MouseArea {
+        id: backGesture
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 20
+        enabled: true
+        visible: true
+        z: 2000
+        preventStealing: true
+
+        property real startX: 0
+        property real startY: 0
+        property bool tracking: false
+        property bool triggered: false
+
+        onPressed: {
+            startX = mouse.x; startY = mouse.y;
+            tracking = true; triggered = false;
+            mouse.accepted = true;
+        }
+        onPositionChanged: {
+            if (!tracking || triggered) return;
+            var dx = mouse.x - startX;
+            var dy = Math.abs(mouse.y - startY);
+            if (dx > 30 && dy < 40) {
+                triggered = true;
+                goBack();
+            }
+        }
+        onReleased: { tracking = false; triggered = false; }
+        onCanceled: { tracking = false; triggered = false; }
+    }
+
+    // visual feedback: subtle highlight on the left edge when overlay is open
+    Rectangle {
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 3
+        color: Theme.highlightColor
+        opacity: (root.detail || root.devData || root.catData) ? 0.3 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        z: 1999
     }
 
     // ============================================================
